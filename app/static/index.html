@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlowPilot · 业务流程自动化控制台</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#workspace">跳到运行详情</a>
+
+  <header class="masthead">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">FP</span>
+      <div class="brand-text">
+        <h1>FlowPilot</h1>
+        <p>多工具业务流程自动化控制台</p>
+      </div>
+    </div>
+    <div class="identity" aria-label="演示身份">
+      <label class="field field--inline">
+        <span>操作人</span>
+        <input id="userId" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="field field--inline">
+        <span>角色</span>
+        <select id="role">
+          <option value="operator">operator</option>
+          <option value="approver">approver</option>
+          <option value="admin">admin</option>
+          <option value="viewer">viewer</option>
+        </select>
+      </label>
+      <p class="identity-hint" id="identityHint"></p>
+    </div>
+  </header>
+
+  <div class="status-ribbon" role="status" aria-live="polite">
+    <span class="ribbon-item"><span id="healthDot" class="dot"></span><span id="healthText">服务检查中</span></span>
+    <span class="ribbon-item">模型 <strong id="modelText">—</strong></span>
+    <span class="ribbon-item">执行中 <strong id="countActive">0</strong></span>
+    <span class="ribbon-item">待审批 <strong id="countWaiting">0</strong></span>
+    <span class="ribbon-item">已完成 <strong id="countCompleted">0</strong></span>
+    <span class="ribbon-meta" id="runtimeInfo">checkpoint — · redis —</span>
+  </div>
+
+  <main class="shell">
+    <aside class="rail">
+      <section class="panel launch" aria-labelledby="launchTitle">
+        <div class="panel-head">
+          <h2 id="launchTitle">发起流程</h2>
+          <p>描述业务目标，规划器会拆成可验证步骤。</p>
+        </div>
+        <form id="runForm" class="launch-form">
+          <label class="field">
+            <span>业务目标</span>
+            <textarea id="goal" rows="4" maxlength="2000" required placeholder="例如：查询客户 C001 的订单 O1001 并退款，然后通知客户"></textarea>
+          </label>
+          <div class="goal-foot">
+            <span id="goalCount">0 / 2000</span>
+            <span>客户 C001 · 订单 O1001 · SKU-1001</span>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="requirePlanApproval">
+            <span>执行计划需要人工确认</span>
+          </label>
+          <label class="field">
+            <span>故障注入</span>
+            <select id="faultScenario">
+              <option value="">无故障</option>
+              <option value="crm_timeout_once">客户接口首次超时（重试成功）</option>
+              <option value="order_timeout_once">订单接口首次超时（重试成功）</option>
+              <option value="order_error_always">订单接口持续失败（切换只读副本）</option>
+              <option value="crm_error_always">客户接口持续失败（切换只读副本）</option>
+              <option value="refund_error_always">退款接口持续失败（流程终止）</option>
+              <option value="notify_error_once">通知邮件首次失败（重试成功）</option>
+            </select>
+          </label>
+          <button type="submit" class="btn btn--primary" id="createBtn">创建并启动</button>
+          <p class="form-note">高风险工具会自动暂停，等待 approver 或 admin 签核。</p>
+        </form>
+
+        <div class="scenarios">
+          <p class="section-kicker">快速填入</p>
+          <div class="scenario-list">
+            <button type="button" class="scenario" data-scenario="refund">退款并通知</button>
+            <button type="button" class="scenario" data-scenario="plan">计划先审批</button>
+            <button type="button" class="scenario" data-scenario="retry">超时重试</button>
+            <button type="button" class="scenario" data-scenario="fallback">持续失败降级</button>
+            <button type="button" class="scenario" data-scenario="denied">越权执行</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel tools" aria-labelledby="toolsTitle">
+        <div class="panel-head">
+          <h2 id="toolsTitle">工具清单</h2>
+          <p>每个工具声明所需权限与风险等级。</p>
+        </div>
+        <ul id="toolList" class="tool-list">
+          <li class="muted">加载中…</li>
+        </ul>
+      </section>
+    </aside>
+
+    <section class="workspace" id="workspace">
+      <section class="panel queue" aria-labelledby="queueTitle">
+        <div class="panel-head panel-head--row">
+          <div>
+            <h2 id="queueTitle">运行队列</h2>
+            <p id="queueMeta">最新创建的 50 条运行</p>
+          </div>
+          <button type="button" class="btn btn--ghost" id="refreshBtn">刷新</button>
+        </div>
+        <div class="table-scroll">
+          <table class="run-table">
+            <thead>
+              <tr><th>状态</th><th>目标</th><th>发起人</th><th>更新时间</th></tr>
+            </thead>
+            <tbody id="runRows">
+              <tr><td colspan="4" class="table-empty">正在加载运行…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel empty-state" id="emptyState">
+        <h2>选择一条运行，查看它如何被拆解、拦截与执行</h2>
+        <p>左侧发起流程后，这里会显示计划步骤、人工审批闸口和逐条审计记录。也可以直接填入一个示例目标：</p>
+        <div class="empty-actions">
+          <button type="button" class="example" data-scenario="refund">查询 C001 的 O1001 并退款，通知客户</button>
+          <button type="button" class="example" data-scenario="fallback">查询 O1001，并注入持续失败</button>
+          <button type="button" class="example" data-scenario="denied">以 viewer 身份尝试退款</button>
+        </div>
+      </section>
+
+      <section class="panel detail" id="detailPanel" hidden>
+        <div class="detail-head">
+          <div class="detail-title">
+            <p class="run-id" id="detailId"></p>
+            <h2 id="detailGoal"></h2>
+          </div>
+          <span id="detailStatus" role="status" aria-live="polite"></span>
+        </div>
+        <dl class="meta-grid" id="detailMeta"></dl>
+
+        <div class="notice notice--wait" id="approvalGate" hidden>
+          <div class="notice-copy">
+            <p class="notice-kicker" id="gateKicker">人工审批闸口</p>
+            <h3 id="gateTitle"></h3>
+            <p id="gateBody"></p>
+            <pre class="code-block" id="gateArgs"></pre>
+          </div>
+          <div class="gate-controls">
+            <label class="field">
+              <span>审批备注（可选）</span>
+              <input id="approvalNote" maxlength="500" autocomplete="off" placeholder="例如：金额核对无误">
+            </label>
+            <div class="gate-buttons">
+              <button type="button" class="btn btn--approve" data-decision="approve">批准执行</button>
+              <button type="button" class="btn btn--reject" data-decision="reject">驳回</button>
+            </div>
+            <p class="gate-hint" id="gateHint"></p>
+          </div>
+        </div>
+
+        <div class="notice notice--result" id="resultBanner" hidden></div>
+
+        <div class="tabs" role="tablist" aria-label="运行详情">
+          <button type="button" role="tab" id="tabPlan" aria-controls="planPanel" aria-selected="true" data-tab="plan" class="tab is-active">执行步骤</button>
+          <button type="button" role="tab" id="tabAudit" aria-controls="auditPanel" aria-selected="false" data-tab="audit" class="tab">审计记录</button>
+        </div>
+
+        <div id="planPanel" role="tabpanel" aria-labelledby="tabPlan">
+          <div class="plan-rationale" id="planRationale"></div>
+          <ol class="spine" id="stepSpine"></ol>
+          <div class="result-note" id="resultNote" hidden></div>
+        </div>
+
+        <div id="auditPanel" role="tabpanel" aria-labelledby="tabAudit" hidden>
+          <div class="chain-banner" id="chainBanner">审计链加载中…</div>
+          <div class="table-scroll">
+            <table class="audit-table">
+              <thead>
+                <tr><th>#</th><th>事件</th><th>操作者</th><th>步骤</th><th>内容</th><th>时间</th></tr>
+              </thead>
+              <tbody id="auditRows">
+                <tr><td colspan="6" class="table-empty">切换到审计记录后加载。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <footer class="workspace-foot">
+        <span>Planner → Executor → Reviewer</span>
+        <span>状态由 LangGraph checkpointer 持久化</span>
+        <a href="/docs" target="_blank" rel="noreferrer">接口文档</a>
+      </footer>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>
