@@ -6,7 +6,7 @@
 
 [![FlowPilot 演示：高风险退款审批](docs/flowpilot-demo-preview.gif)](https://jym-1.github.io/multi-tool-workflow--agent/)
 
-[在线演示](https://jym-1.github.io/multi-tool-workflow--agent/)（1 分 50 秒完整视频，中文字幕） · [真实模型调用录屏](https://jym-1.github.io/multi-tool-workflow--agent/#model-demo) · [下载 MP4](https://raw.githubusercontent.com/JYM-1/multi-tool-workflow--agent/main/docs/flowpilot-demo.mp4) · [章节目录](docs/flowpilot-demo-chapters.txt)
+[在线演示](https://JYM-1.github.io/flowpilot-agent/)（1 分 50 秒完整视频，中文字幕）  [章节目录](docs/flowpilot-demo-chapters.txt)
 
 ## 项目速览
 
@@ -50,7 +50,7 @@
 | 01:20 | 权限拒绝 | viewer 在创建审批前被拒绝 |
 | 01:30 | 库存 / 工单 / 通知 | 一条流程覆盖全部六个工具 |
 
-[在线演示页](https://jym-1.github.io/multi-tool-workflow--agent/)支持视频播放与章节跳转；视频为静音中文字幕版，章节目录见 [flowpilot-demo-chapters.txt](docs/flowpilot-demo-chapters.txt)。
+[在线演示页](https://JYM-1.github.io/flowpilot-agent/)支持视频播放与章节跳转；视频为静音中文字幕版，章节目录见 [flowpilot-demo-chapters.txt](docs/flowpilot-demo-chapters.txt)。
 
 ## 真实模型调用
 
@@ -58,7 +58,7 @@
 
 模型凭据只保存在本地 `.env`，不进入前端或仓库；配置兼容 `FOUNDRY_LLM_PROVIDER`、`FOUNDRY_ANTHROPIC_*` 和 `FOUNDRY_LLM_TIMEOUT_S` 命名。
 
-[观看真实模型调用录屏](https://jym-1.github.io/multi-tool-workflow--agent/#model-demo)
+[观看真实模型调用录屏](https://JYM-1.github.io/flowpilot-agent/)
 
 ## 架构
 
